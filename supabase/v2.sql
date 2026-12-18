@@ -44,13 +44,13 @@ create policy "losse uploads opruimen" on storage.objects for delete to authenti
 
 create function public.item_action(p_item uuid,p_revision int,p_action text,p_text text default '',p_photo text default null)
 returns public.items language plpgsql security definer set search_path=public,pg_temp as $$
-declare it items; g groups; u uuid:=auth.uid();
+declare it public.items%rowtype; g public.groups%rowtype; u uuid:=auth.uid();
 begin
  select * into g from groups where id=(select group_id from items where id=p_item) for share;
  if not found or g.archived or not is_member(g.id) then raise exception 'geen toegang'; end if;
  select * into it from items where id=p_item for update;
  if not found or it.revision is distinct from p_revision then raise exception 'verouderd'; end if;
- if p_action='delete' and it.by=u and it.verdict is null and not it.gone then
+ if p_action='delete' and it."by"=u and it.verdict is null and not it.gone then
    delete from items where id=p_item;
    return it;
  elsif p_action='restore' and it.gone then
