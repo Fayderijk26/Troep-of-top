@@ -1,36 +1,31 @@
-# Troep of Top
+# Troep of Top V2
 
-Samen opruimen, één swipe per ding. Uploaders maken foto's van spullen, één beoordelaar per groep swipet: rechts is houden, links is weg. Uploaders zien de uitslag en vinken af wat echt weg is.
+Samen opruimen, ook als je niet samen bent. Iedereen kan foto's toevoegen en spullen afvinken. Eén groepslid beslist. Bij twijfel kun je een voorwerp apart zetten of om tekst en een extra foto vragen.
 
-## Hoe het in elkaar zit
+## Eerst proberen
 
-- **Website:** gewone HTML, CSS en JavaScript (`index.html`, `style.css`, `app.js`), zonder bouwstap. Draait op GitHub Pages.
-- **Supabase (gratis plan):** database met toegangsregels, inloggen zonder account (anoniem), live bijwerken, foto-opslag en de functie `notify` voor pushmeldingen.
-- **Pushmeldingen:** standaard Web Push met VAPID-sleutels, verstuurd door de Edge Function. Op een iPhone alleen als de app via "Zet op beginscherm" is geïnstalleerd (iOS 16.4+).
-- **Wakker houden:** `.github/workflows/keepalive.yml` roept elke drie dagen de database aan, zodat het gratis project niet na een week pauzeert.
+Start een statische server vanuit de projectmap met `python3 -m http.server 8000 --bind 127.0.0.1` en open [de demo](http://127.0.0.1:8000/#demo). De demo gebruikt vijf illustraties en bewaart geen gegevens. De normale startpagina gebruikt het project uit `config.js`. Gebruik voor tests een apart project. De V1-configuratie in deze branch is ongewijzigd.
 
-## Eenmalig instellen
+## Overstappen
 
-1. Maak een Supabase-project (regio Frankfurt).
-2. **SQL Editor:** plak `supabase/schema.sql` en klik op Run.
-3. **Authentication > Sign In / Providers:** zet "Allow anonymous sign-ins" aan.
-4. **Edge Functions:** maak een functie `notify` met de code uit `supabase/functions/notify/index.ts`.
-5. **Edge Functions > Secrets:** voeg `VAPID_PRIVATE_JWK` toe (de privésleutel, staat niet in deze repository) en `VAPID_CONTACT` (bijv. `mailto:jij@voorbeeld.nl`).
-6. **Project Settings > API:** zet de Project URL en de publishable/anon key in `config.js`.
-7. Zet GitHub Pages aan voor deze repository (Settings > Pages > Deploy from branch > main / root).
+**Voer de migratie eerst op een testproject uit.** V2 wijzigt de opslagrechten, maakt bestaande beslislinks ongeldig en vervangt `set_verdict`. V1 kan na de migratie geen beslissingen meer opslaan en openbare foto-URL's werken dan niet meer. Al gedownloade en gecachte kopieën kunnen blijven bestaan.
 
-## Gegevens
+1. Maak voor een bestaande installatie een back-up van de database en opslag. Bewaar ook de oude frontend en Edge Function.
+2. Alleen voor een lege database voer je eerst `supabase/schema.sql` uit. Voor een bestaande V1-installatie sla je die stap over.
+3. Voer `supabase/v2.sql` precies één keer uit in de SQL Editor. De migratie verwacht het schema uit V1. Draai `schema.sql` daarna niet opnieuw.
+4. Publiceer de bijgewerkte Edge Function `notify` uit `supabase/functions/notify/index.ts`. Gebruik de bestaande secrets `VAPID_PRIVATE_JWK` en `VAPID_CONTACT`. De functie verwerkt ook de wachtrij voor verwijderde groepsfoto's. Bij fouten probeert de app het opnieuw wanneer de beheerder de homepage opent. Controleer achtergebleven taken in `photo_cleanup`.
+5. Schakel anoniem aanmelden en de e-mailprovider in. Stel de toegestane redirect-URL in op de volledige app-URL inclusief het pad en de afsluitende slash. Bevestig het koppelen van e-mail op het oorspronkelijke apparaat. Vraag op een ander apparaat een inloglink aan voor het gekoppelde adres.
+6. Stel de project-URL, openbare clientkey en publieke VAPID-sleutel in `config.js` in. Publiceer de statische bestanden samen, inclusief de nieuwe modules en `demo.svg`. Er is geen build nodig. Zet de migratie, functie en website in hetzelfde onderhoudsvenster over.
+7. Bij herstel moeten database, opslaginstellingen, functie en website bij dezelfde versie horen. Alleen de website terugzetten is onvoldoende.
 
-| Tabel | Wat |
-| --- | --- |
-| `groups` | naam, maker, beoordelaar |
-| `group_codes` | uitnodigingscodes (alleen bereikbaar via functies) |
-| `members` | wie in welke groep zit, met naam en "gezien"-tijdstippen |
-| `items` | foto's, vraag, besluit, opmerking, "is weg" |
-| `push_subs` | push-abonnementen per apparaat |
+## Controles
 
-Oordelen gaan alleen via de functie `set_verdict`, die controleert of je de beoordelaar bent. Gewone leden mogen bij spullen alleen "is weg" aanpassen.
+- Met Node.js 22+ voert `npm test` de lokale tests uit, zonder npm-installatie. De tests simuleren serverreacties en een eenvoudige DOM.
+- Draai `tests/v2.sql` uitsluitend in een geïsoleerd Supabase-testproject. De test gebruikt fictieve accounts en eindigt met een rollback.
+- Controleer met twee apparaten het aanmelden, uitnodigen, expliciet overdragen van beslisrechten en intrekken van links. Test ook het herstellen via e-mail en meldingen aan- en uitzetten.
+- Voeg foto's toe, controleer de privérechten met een niet-lid en test zoomen, antwoorden met foto, twijfel, een gelijktijdige wijziging en afvinken. Controleer na het verwijderen van een testgroep of de foto's en de opruimtaak verdwenen zijn.
+- Op iPhone gebruik je voor push de geïnstalleerde webapp via 'Zet op beginscherm'.
 
-## Grenzen van het gratis plan
+## Indeling
 
-1 GB foto's (een foto wordt ongeveer 150 tot 250 KB, dus zo'n 4000 tot 5000 foto's), 500 MB database, 5 GB dataverkeer per maand.
+`app.js` verzorgt navigatie, interacties en het afhandelen van beslissingen. `state.js` beheert de groepssessie en versies van voorwerpen. `groups.js`, `account.js`, `notifications.js`, `photos.js`, `uploading.js`, `home.js` en `results.js` bevatten de afzonderlijke onderdelen. `ui.js` en `art.js` bevatten gedeelde weergavefuncties en illustraties.

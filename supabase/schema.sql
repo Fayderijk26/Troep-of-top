@@ -1,6 +1,6 @@
 -- Troep of Top: database, toegangsregels en opslag voor Supabase.
 -- Plak dit in één keer in de SQL Editor van je Supabase-project en klik op Run.
--- Je kunt het veilig opnieuw draaien.
+-- Alleen voor een lege database. Voer daarna v2.sql uit. Niet herhalen na V2.
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -205,8 +205,8 @@ alter table public.items replica identity full;
 
 -- ---------- Foto-opslag ----------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('photos', 'photos', true, 2097152, array['image/jpeg','image/webp','image/png'])
-on conflict (id) do update set public = true, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg','image/webp','image/png'];
+values ('photos', 'photos', false, 2097152, array['image/jpeg','image/webp','image/png'])
+on conflict (id) do update set public = false, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg','image/webp','image/png'];
 
 drop policy if exists "leden uploaden foto's" on storage.objects;
 create policy "leden uploaden foto's" on storage.objects for insert to authenticated

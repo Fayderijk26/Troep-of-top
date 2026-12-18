@@ -168,3 +168,36 @@ nav.tabs .badge{position:absolute;top:6px;left:calc(50% + 6px);height:20px;min-w
 .steps{margin:8px 0 0;padding-left:20px}
 .steps li{margin:4px 0}
 .banner>svg{width:24px;height:24px;flex:none}
+
+/* V2 */
+.gitem progress{display:block;width:100%;margin:8px 0;accent-color:var(--top);height:9px}
+.gitem b{display:block;color:var(--soft);font-size:14px}
+.gitem,.detail,.sheet,.cap,.it{overflow-wrap:anywhere}
+.hero h2{font:400 27px/1.2 var(--marker)}
+.actions{gap:clamp(4px,2.1vw,12px);margin-bottom:18px}
+.actions .round{display:flex;flex-direction:column;justify-content:center;align-items:center;
+  width:clamp(50px,17vw,74px);height:auto;aspect-ratio:1;font-size:clamp(12px,3vw,14px);font-weight:700}
+.actions .round.s{width:clamp(40px,11vw,50px)}
+.actions .round svg{width:24px;height:24px}
+.round.x{background:#bd3524}.round.v{background:#147345}
+.round.maybe,.mk.wait{background:#f4c76d;color:#251a0e}
+.deck{height:clamp(230px,calc(100svh - 365px),480px);margin-bottom:20px}
+.card{touch-action:pan-y}.card img{object-fit:contain}
+.card .cap{padding-block:8px;max-height:34%;overflow:auto}
+.card .ph{min-height:0}
+.detail{margin:8px 0 14px;padding:8px 12px;border-left:3px solid var(--kraft);background:var(--paper)}
+.gal button{flex:0 0 100%;scroll-snap-align:center}
+.viewer{background:#151412;color:white;width:100vw;height:100dvh;max-width:none;max-height:none;padding:0;border:0}
+.viewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.viewer header,.viewer footer{display:flex;justify-content:space-between;align-items:center;padding:8px 16px}
+.viewer header{padding-top:max(8px,env(safe-area-inset-top))}
+.viewer footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+.viewer button{padding:10px 16px;min-width:48px;min-height:48px;background:#ffffff20;border-radius:20px}
+.viewer button:disabled{opacity:.35}
+.zoom{overflow:auto;overscroll-behavior:contain}
+.zoom img{object-fit:contain;display:block;max-width:none}
+.danger{color:light-dark(#a92714,#ffa897)}
+#extra{width:100%;margin:14px 0}
+#pending{margin-bottom:1rem}
+@media(max-width:420px){nav.tabs button{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:1ms!important}}
