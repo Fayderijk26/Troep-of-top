@@ -1,5 +1,5 @@
 import { S, labels } from './state.js';
-import { ART } from './art.js';
+import { ART } from './art.js?v=roze1';
 import { $, main, esc, ms, plural, toast, me, nameOf, sorted } from './ui.js';
 import { photoAttr } from './photos.js';
 
@@ -61,7 +61,7 @@ export function results({ render, pushBanner, bindBanner, mutate, openItemSheet,
       }))
       .filter((s) => s.list.length);
     main.innerHTML =
-      pushBanner() +
+      '<h2 class="title">Uitslag</h2>' + pushBanner() +
       (all.length
         ? `<div class="filters">${sections.map((s) => `<button data-j="s-${s.key}">${s.title} ${s.list.length}</button>`).join('')}</div>
   ${sections.map((s) => `<div class="sect" id="s-${s.key}">${s.title}</div><div class="ilist">${s.list.map((i) => itemRow(i, true)).join('')}</div>`).join('')}`

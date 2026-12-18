@@ -1,5 +1,5 @@
 import { S } from './state.js';
-import { I } from './art.js';
+import { I } from './art.js?v=roze1';
 import { waLink, $, esc, ms, appLink, toast, ls, failMsg, me, nameOf } from './ui.js';
 
 export function groups({

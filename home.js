@@ -1,5 +1,5 @@
 import { S } from './state.js';
-import { I, ART } from './art.js';
+import { I, ART } from './art.js?v=roze1';
 
 export function demo(render) {
   S.demo = true;
@@ -26,35 +26,94 @@ export function demo(render) {
 }
 
 export function home(esc) {
+  const account = `<button id="account" class="iconbtn" aria-label="${S.email ? 'Mijn toegang' : 'E-mailadres koppelen of inloggen'}" title="Mijn toegang">${I.user}</button>`;
+  const actions = `<div class="start-actions">
+    <button class="btn kraft wide" id="newG">${I.plus} Nieuwe groep</button>
+    <button id="demo" class="text-action">Probeer met 5 spullen ${I.arrow}</button>
+  </div>`;
+  if (!S.mine.length)
+    return `<section class="welcome">
+    <div class="intro">
+      <h1 aria-label="Troep of Top"><svg viewBox="0 0 360 224" aria-hidden="true">
+        <text x="0" y="91" textLength="328" lengthAdjust="spacingAndGlyphs">Troep</text>
+        <text x="4" y="188" textLength="112" lengthAdjust="spacingAndGlyphs" font-style="italic" font-weight="500">of</text>
+        <text x="126" y="188" textLength="229" lengthAdjust="spacingAndGlyphs">Top</text>
+      </svg></h1>
+      <p>Twijfel je of iets weg mag?<br>Maak een foto en laat de ander beslissen.</p>
+    </div>
+    <div class="still">${ART.box}</div>
+    ${actions}
+    <button id="account" class="access">${I.user} ${S.email ? 'Mijn toegang' : 'E-mailadres koppelen of inloggen'}</button>
+  </section>`;
   function groupCard({ group_id: id, groups: g }) {
     const t = S.stats.get(id),
       rev = g.reviewer_id === S.uid;
-    return `<button class="gitem" data-g="${esc(id)}">${rev ? I.cards : I.camera}<div style="flex:1">
-      <span class="gname">${esc(g.name)}</span>
-      <span class="small">${rev ? 'Jij beslist' : 'Jij helpt mee'} · ${t ? t.finished + ' van ' + t.total + ' beslist' : ''}</span>
+    return `<button class="gitem" data-g="${esc(id)}">
+      <span class="cover">${ART.box}</span>
+      <span class="summary"><span class="gname">${esc(g.name)}</span>
+      <span>${rev ? 'Jij beslist' : 'Jij helpt mee'}</span>
       ${
         t
           ? `<progress max="${t.total || 1}" value="${t.finished}"></progress>
-      <span class="small muted">${t.total - t.finished} open · ${t.keep_n} houden · ${t.toss_n} weg · ${t.gone_n} opgeruimd</span>
-      ${t.actions ? '<b>' + t.actions + ' vragen</b>' : ''} ${t.fresh ? '<b>' + t.fresh + ' nieuw</b>' : ''}`
+        <span class="counts" title="${t.total - t.finished} open · ${t.keep_n} houden · ${t.toss_n} weg · ${t.gone_n} opgeruimd">${t.finished} van ${t.total} beslist</span>
+        ${t.actions ? '<b>' + t.actions + (t.actions === 1 ? ' vraag' : ' vragen') + '</b>' : ''}
+        ${t.fresh ? '<b>' + t.fresh + ' nieuw</b>' : ''}`
           : ''
       }
-      ${g.created_by === S.uid && g.pending_reviewer ? '<b>Beslisrol aangevraagd</b>' : ''}
-    </div></button>`;
+      ${g.created_by === S.uid && g.pending_reviewer ? '<b>Beslisrol aangevraagd</b>' : ''}</span>
+      <span class="chevron">${I.back}</span></button>`;
   }
   const archived = S.mine.filter((m) => m.groups.archived);
-  return (
-    (S.mine.length
-      ? '<h2 class="sect">Jouw groepen</h2><div class="glist">' +
-        S.mine
-          .filter((m) => !m.groups.archived)
-          .map(groupCard)
-          .join('') +
-        '</div>'
-      : `<section class="hero">${ART.box}<h2>Samen opruimen, ook als je niet samen bent.</h2><p>Maak foto's en laat iemand anders beslissen wat blijft. Swipe naar rechts om te houden en naar links voor weg.</p><p class="small muted">Uitgenodigd? Open de link van je groep.</p></section>`) +
-    `<div class="stack"><button class="btn kraft" id="newG">${I.plus} Nieuwe groep</button>
-    <button class="btn ghost" id="demo">Probeer met 5 spullen</button>
-    <button class="btn ghost" id="account">${S.email ? 'Mijn toegang' : 'E-mailadres koppelen of inloggen'}</button>
-    ${archived.length ? '<details><summary>Archief (' + archived.length + ')</summary><div class="glist">' + archived.map(groupCard).join('') + '</div></details>' : ''}</div>`
-  );
+  return `<section class="mygroups"><div class="mast"><h1>Troep <i>of</i> Top</h1>${account}</div>
+    <h2 class="title">Mijn groepen</h2>
+    <div class="glist">${S.mine
+      .filter((m) => !m.groups.archived)
+      .map(groupCard)
+      .join('')}</div>
+    ${archived.length ? `<details><summary>Archief (${archived.length})</summary><div class="glist">${archived.map(groupCard).join('')}</div></details>` : ''}
+    ${actions}</section>`;
+}
+
+// Only fetch one private thumbnail per visible group. Never share object URLs between screens.
+export function loadCovers(root) {
+  const cards = [...root.querySelectorAll('[data-g]')];
+  if (!cards.length) return;
+  const urls = [];
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const card = entry.target;
+      observer.unobserve(card);
+      const gid = card.dataset.g;
+      S.sb
+        .from('items')
+        .select('thumb')
+        .eq('group_id', gid)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+        .then(async ({ data }) => {
+          if (!card.isConnected || !data?.thumb?.startsWith(gid + '/')) return;
+          const file = await S.sb.storage.from('photos').download(data.thumb);
+          if (file.error || !file.data || !card.isConnected) return;
+          const url = URL.createObjectURL(file.data);
+          urls.push(url);
+          const image = card.querySelector('img');
+          image.alt = '';
+          image.src = url;
+          image.className = 'cover-photo';
+        })
+        .catch(() => {
+          /* keep the crate when offline */
+        });
+    }
+  });
+  cards.forEach((card) => observer.observe(card));
+  const cleanup = new MutationObserver(() => {
+    if (cards[0].isConnected) return;
+    cleanup.disconnect();
+    observer.disconnect();
+    urls.forEach((url) => URL.revokeObjectURL(url));
+  });
+  cleanup.observe(root, { childList: true });
 }

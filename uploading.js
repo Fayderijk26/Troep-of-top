@@ -1,5 +1,5 @@
 import { S, rowToItem, updateItem } from './state.js';
-import { I } from './art.js';
+import { I } from './art.js?v=roze1';
 import { waLink, $, main, esc, plural, appLink, toast, ls, failMsg, nameOf } from './ui.js';
 
 export function uploading({ render, pushBanner, bindBanner, pushState, notify }) {
@@ -8,17 +8,16 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
     const busy = S.busy,
       n = S.adding.length,
       rev = S.group.reviewer_id;
-    main.innerHTML =
-      pushBanner() +
-      `<h2 class="title">Spullen toevoegen</h2>
-  <p class="muted" style="margin:0 0 16px">Maak een foto, of kies er in één keer een heleboel uit je galerij.</p>
+    main.innerHTML = `<h2 class="title upload-title">Foto toevoegen</h2>
+  ${n ? '' : '<p class="muted">Maak een foto of kies meerdere foto’s tegelijk.</p>'}
+  ${n ? `<div class="prev">${S.adding.map((p, i) => `<div><img src="${p.preview}" alt="Foto ${i + 1}">${busy ? '' : `<button data-rm="${i}" aria-label="Foto ${i + 1} weghalen">${I.x}</button>`}</div>`).join('')}</div>` : ''}
   <div class="drop">
-    <label>${I.camera}Foto maken<input type="file" id="fCam" accept="image/*" capture="environment" ${busy ? 'disabled' : ''}></label>
-    <label class="alt">${I.images}Uit galerij<input type="file" id="fGal" accept="image/*" multiple ${busy ? 'disabled' : ''}></label>
+    <label>${I.camera}Camera<input type="file" id="fCam" accept="image/*" capture="environment" ${busy ? 'disabled' : ''}></label>
+    <label class="alt">${I.images}Galerij<input type="file" id="fGal" accept="image/*" multiple ${busy ? 'disabled' : ''}></label>
   </div>
   ${
     n
-      ? `<div class="prev">${S.adding.map((p, i) => `<div><img src="${p.preview}" alt="Foto ${i + 1}">${busy ? '' : `<button data-rm="${i}" aria-label="Foto ${i + 1} weghalen">${I.x}</button>`}</div>`).join('')}</div>
+      ? `
   ${
     n > 1
       ? `<label class="f">Deze ${n} foto's zijn…</label><div class="seg" role="group">
@@ -26,9 +25,9 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
     <button type="button" data-m="each" aria-pressed="${S.addMode === 'each'}"><b>${n} losse dingen</b><span class="small muted">Elke foto apart beslissen</span></button></div>`
       : ''
   }
-  <label class="f" for="place">Waar ligt dit? (optioneel)</label>
-  <input class="t" id="place" maxlength="100" placeholder="Stelling 3, blauwe krat" value="${esc(S.place)}">
-  ${n === 1 || S.addMode === 'one' ? `<label class="f" for="aQ">Vraag erbij? (mag leeg)</label><input class="t" id="aQ" maxlength="200" placeholder="Hoort dit bij de compressor?" value="${esc(S.addQ)}">` : ''}
+  <div class="field"><label class="f" for="place">Locatie</label>
+  <input class="t" id="place" maxlength="100" placeholder="Bijv. Stelling 3" value="${esc(S.place)}"></div>
+  ${n === 1 || S.addMode === 'one' ? `<div class="field"><label class="f" for="aQ">Vraag</label><input class="t" id="aQ" maxlength="200" placeholder="Gebruiken we deze nog?" value="${esc(S.addQ)}"></div>` : ''}
 
   <button class="btn top wide" style="margin-top:16px" id="aGo" ${busy ? 'disabled' : ''}>${busy ? 'Bezig met uploaden…' : S.addMode === 'each' && n > 1 ? n + ' dingen toevoegen' : 'Toevoegen'}</button>
   ${busy ? `<div class="progress"><i id="prog"></i></div><p class="small muted" id="progT"></p>` : ''}`
@@ -40,7 +39,7 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
   <a class="btn wa" href="${esc(waLink('Er staan ' + plural(S.justAdded, 'nieuw ding', 'nieuwe dingen') + ' voor je klaar in "' + S.group.name + '". Swipen maar: ' + appLink('g-' + S.gid)))}" target="_blank" rel="noopener" id="nudgeA">${I.chat} Seintje via WhatsApp</a></div>`
       : ''
   }
-  <p class="note">Foto's worden verkleind voordat ze worden opgeslagen, dus uploaden gaat snel, ook met veel tegelijk.</p>`;
+  <p class="note">${n ? 'Locatie en vraag zijn optioneel.' : 'Je kunt meerdere foto’s van één voorwerp toevoegen.'}</p>${pushBanner()}`;
     bindBanner();
     ['#fCam', '#fGal'].forEach(
       (s) =>
@@ -133,7 +132,7 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
         const blob = await toBlob(drawScaled(img, 1280), 0.78);
         const tc = drawScaled(img, 200, true);
         const thumb = await toBlob(tc, 0.7);
-        const preview = tc.toDataURL('image/jpeg', 0.7);
+        const preview = drawScaled(img, 760).toDataURL('image/jpeg', 0.8);
         if (img.close) img.close();
         if (epoch !== S.epoch) return;
         if (blob && thumb) S.adding.push({ blob, thumb, preview });

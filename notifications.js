@@ -1,5 +1,5 @@
 import { S } from './state.js';
-import { I } from './art.js';
+import { I } from './art.js?v=roze1';
 import { CFG, $, toast, ls, myRole } from './ui.js';
 
 export function notifications({ render }) {

@@ -1,12 +1,12 @@
-import { groups } from './groups.js';
-import { results } from './results.js';
-import { uploading } from './uploading.js';
-import { notifications } from './notifications.js';
-import { I, ART } from './art.js';
+import { groups } from './groups.js?v=roze1';
+import { results } from './results.js?v=roze1';
+import { uploading } from './uploading.js?v=roze1';
+import { notifications } from './notifications.js?v=roze1';
+import { I, ART } from './art.js?v=roze1';
 import { S, resetGroup, rowToItem, updateItem, changeItem, swipeDirection, labels, queue } from './state.js';
 import { clearPhotos, photoAttr, viewer, observePhotos, okPath } from './photos.js';
 import { account, disablePush } from './account.js';
-import { home, demo } from './home.js';
+import { home, demo, loadCovers } from './home.js?v=roze1';
 
 import {
   waLink,
@@ -415,14 +415,16 @@ function setHeader(title, sub, inGroup) {
   const h = $('header.top');
   h.innerHTML =
     (inGroup ? `<button class="iconbtn" id="hBack" aria-label="Terug naar groepen">${I.back}</button>` : '') +
-    `<div style="flex:1"><h1>${esc(title)}</h1><div class="sub">${esc(sub || 'Samen opruimen, één swipe per ding')}</div></div>` +
+    `<div class="headtitle"><h1>${title === 'Troep of Top' && !inGroup ? 'Troep <i>of</i> Top' : esc(title)}</h1>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div>` +
     (inGroup
       ? `<button class="iconbtn" id="hGroup" aria-label="Groep, uitnodigen en meldingen">${I.people}</button>`
       : '');
   if (inGroup) {
     $('#hBack').onclick = () => {
-      if (S.demo) location.replace(location.pathname + location.search);
-      else go('');
+      if (S.demo) {
+        history.replaceState(null, '', location.pathname + location.search);
+        location.reload();
+      } else go('');
     };
     if (S.demo) {
       $('#hGroup').textContent = 'Stop';
@@ -437,6 +439,7 @@ function renderHome() {
   removeNav();
   if (!S.mineLoaded) return;
   main.innerHTML = home(esc);
+  loadCovers(main);
   $('#demo').onclick = () => go('demo');
   $('#account').onclick = () => account(openSheet, toast);
 
@@ -459,7 +462,7 @@ function renderCreate() {
   <h2 class="title" style="margin-top:24px">Nieuwe groep</h2>
   <p class="muted" style="margin:0">Eén groep per ruimte, bijvoorbeeld "Werkplaats" of "Zolder". Per groep beslist één persoon.</p>
   <div id="cForm">
-    <label class="f" for="gName">Naam van de groep</label><input class="t" id="gName" maxlength="40" placeholder="Werkplaats">
+    <label class="f" for="gName">Naam van de groep</label><input class="t" id="gName" maxlength="40" placeholder="De loods">
     <label class="f" for="myName">Jouw naam</label><input class="t" id="myName" maxlength="30" autocomplete="given-name" value="${esc(S.name)}" placeholder="Fay">
     <label class="f">Wat doe jij in deze groep?</label>
     <div class="seg" role="group" aria-label="Jouw rol">
@@ -518,7 +521,7 @@ function renderTabs(tabs) {
     grid: [I.grid, 'Overzicht', () => 0],
     add: [I.camera, 'Foto', () => 0],
     results: [I.list, 'Uitslag', () => unseenVerdicts().length],
-    done: [I.check, 'Opgeruimd', () => 0],
+    done: [I.done, 'Opgeruimd', () => 0],
   };
   let nav = document.querySelector('nav.tabs');
   if (!nav) {
@@ -588,11 +591,11 @@ function cardHTML(it, under) {
     idx = under ? 0 : Math.min(S.photoIdx, Math.max(0, n - 1));
   const src = ph[idx] || it.thumb;
   return `<div class="card${under ? ' under' : ''}" ${under ? 'aria-hidden="true"' : `id="topCard" tabindex="0" aria-label="Foto van ${esc(nameOf(it.by))}. Pijl rechts is houden, pijl links is weg."`}>
-    <span class="tape l"></span><span class="tape r"></span>
+
     <div class="ph"><img ${photoAttr(src)} alt="Voorwerp">
     ${n > 1 ? `<div class="dots">${ph.map((_, i) => `<i class="${i === idx ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>
     ${under ? '' : `<div class="sticker k">Top!</div><div class="sticker d">Troep</div>`}
-    <div class="cap"><b>${esc(it.place)}</b><div class="who">Van ${esc(nameOf(it.by))} · ${idx + 1}/${n} · Tik om te vergroten</div></div>
+    ${it.place ? '<div class="cap">' + esc(it.place) + '</div>' : ''}
   </div>`;
 }
 function renderSwipe() {
@@ -632,20 +635,26 @@ function renderSwipe() {
     S.curId = cur.id;
     S.photoIdx = 0;
     S.pendingComment = '';
-    S.showComment = !!cur.question;
+    S.showComment = false;
   }
   main.innerHTML =
-    `<div class="counter"><b>Nog ${open.length} te gaan</b><span class="muted small">${later.length} twijfel · ${info.length} vragen</span></div>
+    `<div class="counter"><h2 class="title">Nog ${open.length} te gaan</h2></div>
   <div class="deck">${open[1] ? cardHTML(open[1], true) : ''}${cardHTML(cur)}</div>
-  ${details(cur)}
+  <div class="meta">Van ${esc(nameOf(cur.by))} · ${photosOf(cur).length > 1 ? photosOf(cur).length + " foto's · " : ''}Tik om te vergroten</div>
+  ${cur.question ? '<p class="question">' + esc(cur.question) + '</p>' : ''}
+  ${details({ ...cur, question: '' })}
   <div class="actions">
-    <button class="round s" id="bUndo" aria-label="Ongedaan maken" ${S.undo.length ? '' : 'disabled'}>${I.undo}</button>
+
     <button class="round x" id="bToss">${I.x}Weg</button>
-    <button class="round maybe" id="bLater">Twijfel</button>
+    <button class="round maybe" id="bLater">${I.q}Twijfel</button>
     <button class="round v" id="bKeep">${I.check}Houden</button>
+  </div>
+  <div class="tools">
+    <button class="round s" id="bUndo" aria-label="Ongedaan maken" ${S.undo.length ? '' : 'disabled'}>${I.undo}</button>
+    ${S.demo ? '<span class="small">' + later.length + ' twijfel · ' + info.length + ' vragen</span>' : '<button class="text-action" id="ask">Meer informatie vragen</button>'}
     <button class="round s" id="bCom" aria-label="Opmerking toevoegen" aria-expanded="${S.showComment}">${I.cloudO}</button>
   </div>
-  ${S.demo ? '' : '<button class="btn ghost wide" id="ask">Meer informatie vragen</button>'}
+
 
   ${S.showComment ? `<div class="commentbox"><label class="f" for="cText" style="margin-top:0">${cur.question ? 'Antwoord op de vraag' : 'Opmerking'} (gaat mee met je swipe)</label><textarea class="t" id="cText" maxlength="500" placeholder="${cur.question ? 'Bijv. Ja, die hoort erbij' : 'Bijv. Kabel bewaren, rest mag weg'}">${esc(S.pendingComment)}</textarea></div>` : ''}` +
     (pushBanner() ? '<div style="margin-top:24px">' + pushBanner() + '</div>' : '');
@@ -830,7 +839,7 @@ function renderGrid() {
   const f = F.find((x) => x[0] === S.filter) || F[0];
   const list = all.filter(f[2]),
     goneN = S.items.size - all.length;
-  main.innerHTML = `<div class="filters" role="group" aria-label="Filter">${F.map(([k, l, fn]) => `<button data-f="${k}" aria-pressed="${S.filter === k}">${l} ${all.filter(fn).length}</button>`).join('')}</div>
+  main.innerHTML = `<h2 class="title">Overzicht</h2><div class="filters" role="group" aria-label="Filter">${F.map(([k, l, fn]) => `<button data-f="${k}" aria-pressed="${S.filter === k}">${l} ${all.filter(fn).length}</button>`).join('')}</div>
   ${
     list.length
       ? `<div class="grid">${list
