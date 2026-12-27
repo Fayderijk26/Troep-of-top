@@ -1300,3 +1300,18 @@ nav.tabs .badge {
     padding-top: 30px;
   }
 }
+.linkcode {
+  margin: 16px 0 0;
+  text-align: center;
+}
+.linkcode b {
+  display: block;
+  font-size: 2rem;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  user-select: all;
+}
+.sheet h3.part {
+  margin: 28px 0 8px;
+  font-size: 22px;
+}
