@@ -499,21 +499,16 @@ nav.tabs button {
   position: relative;
 }
 nav.tabs button svg {
-  width: 26px;
-  height: 26px;
+  width: 52px;
+  height: 30px;
+  padding: 3px 14px;
+  border-radius: 15px;
 }
 nav.tabs button[aria-current='page'] {
   color: var(--ink);
 }
-nav.tabs button[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 28%;
-  right: 28%;
-  height: 4px;
-  background: var(--kraft);
-  border-radius: 0 0 4px 4px;
+nav.tabs button[aria-current='page'] svg {
+  background: var(--pink);
 }
 nav.tabs .badge {
   position: absolute;
@@ -564,12 +559,9 @@ nav.tabs .badge {
 /* overzicht */
 .filters {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  margin: 0 -16px 12px;
-  padding-inline: 16px;
-  scrollbar-width: none;
+  margin: 0 0 20px;
 }
 .filters button {
   flex: none;
@@ -609,8 +601,8 @@ nav.tabs .badge {
 }
 .th .mk {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
+  right: 4px;
+  bottom: 4px;
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -631,8 +623,8 @@ nav.tabs .badge {
 }
 .th .cm {
   position: absolute;
-  left: -4px;
-  bottom: -4px;
+  left: 4px;
+  bottom: 4px;
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -647,8 +639,8 @@ nav.tabs .badge {
 }
 .th .qm {
   position: absolute;
-  left: -4px;
-  top: -4px;
+  left: 4px;
+  top: 4px;
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -660,6 +652,204 @@ nav.tabs .badge {
 }
 .th.open img {
   opacity: 0.5;
+}
+/* statusoverzicht, zoeken en filters */
+.judged {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 650;
+}
+.judged progress {
+  margin: 0 0 6px;
+}
+.round-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.round-head .text-action {
+  margin-block: -8px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 16px 0 20px;
+}
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 86px;
+  padding: 10px 11px;
+  text-align: start;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 650;
+  border-radius: 14px;
+  background: var(--chip);
+}
+.tile b {
+  font: 600 30px/1 var(--marker);
+  letter-spacing: -0.04em;
+}
+.tile small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.tile.all {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 0;
+  font-size: 16px;
+  background: var(--pink);
+}
+.tile.all b {
+  font-size: 38px;
+}
+.tile.keep {
+  background: #cce5cb;
+  color: #275033;
+}
+.tile.toss {
+  background: #ffcad2;
+}
+.tile.later {
+  background: #ffe5a8;
+  color: #6d400e;
+}
+.tile.gone {
+  background: var(--top);
+  color: #fff;
+}
+.tile[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4.5px var(--ink);
+}
+.find {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.find input.t {
+  border-radius: 25px;
+  padding-inline: 18px;
+  appearance: none;
+}
+.picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  font-size: 14px;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.pick[hidden],
+.recent[hidden] {
+  display: none;
+}
+/* 16px voorkomt dat iOS inzoomt op de keuzelijst */
+.pick select {
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  letter-spacing: inherit;
+  width: 100%;
+  min-height: 41px;
+  border: 0;
+  background: none;
+  text-overflow: ellipsis;
+}
+.pick svg {
+  width: 18px;
+  height: 18px;
+}
+.pick.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.pick.on option {
+  color: var(--ink);
+  background: var(--paper);
+}
+.pick.clear {
+  background: none;
+  border-color: transparent;
+  padding-inline: 6px;
+}
+.none {
+  text-align: center;
+  padding: 32px 0;
+}
+#lijst > #laterSwipe {
+  margin-bottom: 16px;
+}
+.th.away img {
+  opacity: 0.4;
+}
+.th .mk.gone {
+  background: var(--soft);
+}
+.sect .text-action {
+  margin-left: auto;
+  font:
+    650 15px 'DM Sans',
+    sans-serif;
+  letter-spacing: -0.02em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pickbar {
+  position: sticky;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 4;
+  margin: 16px -10px 0;
+  padding: 6px 10px 12px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+body:has(.pickbar) #toast {
+  bottom: 200px;
+}
+.pickbar .row {
+  justify-content: space-between;
+}
+.pickbar p {
+  text-align: center;
+  font-weight: 650;
+}
+.recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+.recent button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 14px;
+  border-radius: 22px;
+  background: var(--chip);
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 /* uitslag */
 .ilist {
@@ -1096,12 +1286,15 @@ nav.tabs .badge {
   border-left: 3px solid var(--kraft);
   background: var(--paper);
 }
+.counter {
+  margin-bottom: 14px;
+}
 .counter .title {
-  margin-bottom: 18px;
+  margin-bottom: 6px;
 }
 .deck {
   position: relative;
-  height: clamp(210px, calc(100svh - 440px), 495px);
+  height: clamp(210px, calc(100svh - 466px), 495px);
 }
 .card {
   position: absolute;

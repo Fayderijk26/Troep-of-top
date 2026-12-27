@@ -34,6 +34,7 @@ Object.assign(globalThis, {
     observe() {}
   },
   addEventListener() {},
+  scrollTo() {},
 });
 test('start demo, annuleer veeg, twijfel, herstel en rond af', async () => {
   await import('../app.js');
@@ -58,4 +59,22 @@ test('start demo, annuleer veeg, twijfel, herstel en rond af', async () => {
   selector('#laterList').onclick();
   assert.match(main.innerHTML, /data-i="demo1"/);
   assert.doesNotMatch(main.innerHTML, /data-i="demo0"/);
+});
+test('twijfelronde biedt alleen twijfel aan en is terug te draaien', async () => {
+  const main = selector('#main');
+  selector('#laterSwipe').onclick();
+  assert.match(main.innerHTML, /Nog 4 te gaan/);
+  assert.match(main.innerHTML, /Twijfelronde: 0 van 4/);
+  await selector('#bLater').onclick();
+  assert.match(main.innerHTML, /Nog 3 te gaan/);
+  assert.equal(S.items.get('demo1').revision, 1);
+  selector('#bKeep').onclick();
+  await new Promise((resolve) => setTimeout(resolve, 260));
+  assert.equal(S.items.get('demo2').verdict, 'keep');
+  await selector('#bUndo').onclick();
+  assert.equal(S.items.get('demo2').verdict, 'later');
+  await selector('#bUndo').onclick();
+  assert.match(main.innerHTML, /Nog 4 te gaan/);
+  for (let i = 0; i < 4; i++) await selector('#bLater').onclick();
+  assert.match(main.innerHTML, /Ronde klaar/);
 });

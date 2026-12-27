@@ -10,10 +10,21 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify, c
     S.addQ = '';
     S.addMode = 'one';
   }
+  // Het veld begint leeg. Je laatste locaties staan eronder om aan te tikken.
+  function recentPlaces() {
+    const places = new Map();
+    for (const i of [...S.items.values()].sort((a, b) => b.createdAt - a.createdAt)) {
+      const key = i.place?.trim().toLowerCase();
+      if (i.by === S.uid && key && !places.has(key)) places.set(key, i.place.trim());
+      if (places.size === 3) break;
+    }
+    return [...places.values()];
+  }
   function renderAdd() {
     const busy = S.busy,
       n = S.adding.length,
-      rev = S.group.reviewer_id;
+      rev = S.group.reviewer_id,
+      recent = n ? recentPlaces() : [];
     main.innerHTML = `<h2 class="title upload-title">Foto toevoegen</h2>
   ${n ? '' : '<p class="muted">Maak een foto of kies meerdere foto’s tegelijk.</p>'}
   ${n ? `<div class="prev">${S.adding.map((p, i) => `<div><img src="${p.preview}" alt="Foto ${i + 1}">${busy ? '' : `<button data-rm="${i}" aria-label="Foto ${i + 1} weghalen">${I.x}</button>`}</div>`).join('')}</div>` : ''}
@@ -33,6 +44,7 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify, c
   }
   <div class="field"><label class="f" for="place">Locatie</label>
   <input class="t" id="place" maxlength="100" placeholder="Bijv. Stelling 3" value="${esc(S.place)}"></div>
+  ${recent.length ? `<div class="recent" id="recent" role="group" aria-label="Laatst gebruikte locaties" ${S.place || busy ? 'hidden' : ''}><span>Laatst gebruikt</span>${recent.map((p) => `<button type="button" data-place="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}
   ${n === 1 || S.addMode === 'one' ? `<div class="field"><label class="f" for="aQ">Vraag</label><input class="t" id="aQ" maxlength="200" placeholder="Gebruiken we deze nog?" value="${esc(S.addQ)}"></div>` : ''}
 
   <button class="btn top wide" style="margin-top:16px" id="aGo" ${busy ? 'disabled' : ''}>${busy ? 'Even bewaren…' : S.addMode === 'each' && n > 1 ? n + ' dingen toevoegen' : 'Toevoegen'}</button>
@@ -79,7 +91,17 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify, c
         })
     );
     if ($('#place'))
-      $('#place').oninput = (e) => (S.place = e.target.value);
+      $('#place').oninput = (e) => {
+        S.place = e.target.value;
+        if ($('#recent')) $('#recent').hidden = !!S.place;
+      };
+    main.querySelectorAll('[data-place]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          S.place = b.dataset.place;
+          render();
+        })
+    );
     const q = $('#aQ');
     if (q) q.oninput = () => (S.addQ = q.value);
 

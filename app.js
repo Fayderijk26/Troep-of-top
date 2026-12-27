@@ -2,11 +2,25 @@ import { createQueue, idbStore } from './queue.js';
 import { isUnseen, watchSeen, unwatchSeen, correctFresh } from './seen.js';
 import { keepFieldsVisible } from './keyboard.js';
 import { groups } from './groups.js?v=rol1';
-import { results } from './results.js?v=wachtrij1';
-import { uploading } from './uploading.js?v=wachtrij1';
-import { notifications } from './notifications.js?v=wachtrij1';
+import { results } from './results.js?v=live1';
+import { uploading } from './uploading.js?v=live1';
+import { notifications } from './notifications.js?v=live1';
 import { I, ART } from './art.js?v=roze1';
 import { S, resetGroup, rowToItem, updateItem, changeItem, swipeDirection, labels, queue } from './state.js';
+import {
+  view,
+  bar,
+  byStatus,
+  counts,
+  search,
+  statusPanel,
+  tools,
+  bindTools,
+  keepSearchFocus,
+  nothingFound,
+  startRetry,
+  retryQueue,
+} from './overzicht.js?v=over1';
 import { clearPhotos, photoAttr, viewer, observePhotos, okPath } from './photos.js';
 import { account, disablePush } from './account.js?v=code1';
 import { home, demo, loadCovers } from './home.js?v=code1';
@@ -407,12 +421,13 @@ function draw(dataChanged) {
   const tabs = S.demo
     ? ['swipe', 'grid']
     : S.group.archived
-      ? ['results', 'done']
+      ? ['grid', 'results', 'done']
       : role === 'reviewer'
         ? ['swipe', 'grid', 'add', 'results', 'done']
-        : ['add', 'results', 'done'];
+        : ['grid', 'add', 'results', 'done'];
   if (!tabs.includes(S.tab))
-    S.tab = S.group.archived ? 'results' : role === 'uploader' && S.items.size ? 'results' : tabs[0];
+    S.tab = S.group.archived ? 'results' : role === 'reviewer' ? 'swipe' : S.items.size ? 'results' : 'add';
+  if (S.tab !== 'results' && !view().working) view().picks = null;
   setHeader(
     S.group.name,
     S.group.archived ? 'Archief' : role === 'reviewer' ? 'Jij beslist' : 'Jij helpt mee',
@@ -604,7 +619,9 @@ function renderSwipe() {
     total = all.length,
     later = all.filter((i) => i.verdict === 'later' && !i.gone),
     info = all.filter((i) => i.verdict === 'info');
-  const open = queue(all, false);
+  const retry = retryQueue(all),
+    open = retry.length ? retry : queue(all, false),
+    n = counts(all);
   if (!S.itemsLoaded) {
     main.innerHTML = '<div class="spin"></div>';
     return;
@@ -617,11 +634,12 @@ function renderSwipe() {
       `<div class="empty">${total ? ART.done : ART.empty}
     <h3>${!total ? 'Nog niks te swipen' : later.length || info.length ? 'Ronde klaar' : 'Alles beslist!'}</h3>
     <p>${total ? all.filter((i) => i.verdict === 'keep').length + ' houden · ' + all.filter((i) => i.verdict === 'toss').length + ' weg · ' + later.length + ' twijfel · ' + info.length + ' vragen' : "Nieuwe foto's verschijnen hier vanzelf."}</p>
-    ${later.length ? '<button class="btn kraft" id="laterList">Bekijk twijfelgevallen (' + later.length + ')</button>' : ''}
+    ${later.length ? '<div class="stack"><button class="btn kraft" id="laterSwipe">Swipe twijfelgevallen opnieuw (' + later.length + ')</button><button class="btn ghost" id="laterList">Bekijk twijfelgevallen (' + later.length + ')</button></div>' : ''}
     ${total && others && !S.demo && !later.length && !info.length && pushState() !== 'on' ? `<a class="btn wa" href="${esc(waLink('Ik ben klaar. Bekijk de uitslag: ' + appLink('g-' + S.gid)))}">Laat weten dat je klaar bent</a>` : ''}
 
     ${S.undo.length ? `<div style="margin-top:12px"><button class="btn ghost" id="undo2">${I.undo} Laatste ongedaan maken</button></div>` : ''}</div>`;
     bindBanner();
+    if ($('#laterSwipe')) $('#laterSwipe').onclick = swipeLater;
     if ($('#laterList'))
       $('#laterList').onclick = () => {
         S.tab = 'grid';
@@ -635,15 +653,21 @@ function renderSwipe() {
   if (S.curId !== cur.id) {
     S.curId = cur.id;
     S.photoIdx = 0;
-    S.pendingComment = '';
+    S.pendingComment = retry.length ? cur.comment || '' : '';
     S.showComment = false;
   }
+  const round = view().retry;
   main.innerHTML =
-    `<div class="counter"><h2 class="title">Nog ${open.length} te gaan</h2></div>
+    `<div class="counter"><h2 class="title">Nog ${open.length} te gaan</h2>${
+      round
+        ? `<div class="round-head">${bar(round.total - open.length, round.total, 'Twijfelronde: ' + (round.total - open.length) + ' van ' + round.total)}<button class="text-action" id="retryStop">Stoppen</button></div>`
+        : bar(n.judged, n.total, n.judged + ' van ' + n.total + ' beoordeeld')
+    }</div>
   <div class="deck">${open[1] ? cardHTML(open[1], true) : ''}${cardHTML(cur)}</div>
   <div class="meta">Van ${esc(nameOf(cur.by))} · ${photosOf(cur).length > 1 ? photosOf(cur).length + " foto's · " : ''}Tik om te vergroten</div>
   ${cur.question ? '<p class="question">' + esc(cur.question) + '</p>' : ''}
   ${details({ ...cur, question: '' })}
+  ${round && cur.comment ? '<p class="detail">Je opmerking: ' + esc(cur.comment) + '</p>' : ''}
   <div class="actions">
 
     <button class="round x" id="bToss">${I.x}Weg</button>
@@ -660,6 +684,12 @@ function renderSwipe() {
   ${S.showComment ? `<div class="commentbox"><label class="f" for="cText" style="margin-top:0">${cur.question ? 'Antwoord op de vraag' : 'Opmerking'} (gaat mee met je swipe)</label><textarea class="t" id="cText" maxlength="500" placeholder="${cur.question ? 'Bijv. Ja, die hoort erbij' : 'Bijv. Kabel bewaren, rest mag weg'}">${esc(S.pendingComment)}</textarea></div>` : ''}` +
     (pushBanner() ? '<div style="margin-top:24px">' + pushBanner() + '</div>' : '');
   bindBanner();
+  if (round && $('#retryStop'))
+    $('#retryStop').onclick = () => {
+      view().retry = null;
+      S.curId = null;
+      render();
+    };
   $('#bLater').onclick = () => setVerdict(cur, 'later', S.pendingComment.trim(), true);
   if ($('#ask')) $('#ask').onclick = () => ask(cur);
   $('#bToss').onclick = () => fly(-1);
@@ -677,6 +707,13 @@ function renderSwipe() {
       $('#bCom').classList.toggle('on', !!ct.value);
     };
   bindDrag($('#topCard'), cur);
+}
+function swipeLater() {
+  startRetry(sorted());
+  S.curId = null;
+  S.tab = 'swipe';
+  scrollTo(0, 0);
+  render();
 }
 function bindDrag(card, it) {
   let d = null;
@@ -766,11 +803,17 @@ async function mutate(item, action, text, photo) {
 }
 async function setVerdict(it, verdict, comment, fromSwipe) {
   if (flying || S.saving) return false;
-  const saved = await mutate(it, verdict, comment);
+  const round = fromSwipe && it.verdict === 'later' ? view().retry : null,
+    // Blijft het twijfel met dezelfde opmerking, dan is er niets nieuws om op te slaan of te melden.
+    same = !!round && verdict === 'later' && comment === (it.comment || '');
+  const saved = same ? it : await mutate(it, verdict, comment);
   if (!saved) return false;
-  if (fromSwipe && !it.verdict && verdict !== 'info') S.undo.push({ id: it.id, revision: saved.revision });
-  if (!S.demo) {
+  if (fromSwipe && (!it.verdict || round) && verdict !== 'info')
+    S.undo.push({ id: it.id, revision: saved.revision, back: round && { round, same, comment: it.comment || '' } });
+  round?.ids.delete(it.id);
+  if (!S.demo && !same) {
     if (verdict === 'info') notify('info', 1);
+    else if (round) verdict !== 'later' && queueVerdict();
     else if (it.verdict) notify('changed', 1);
     else if (verdict !== 'later') queueVerdict();
   }
@@ -791,9 +834,17 @@ async function undoLast() {
     render();
     return toast('Al opgeruimd of gewijzigd. Controleer het overzicht.');
   }
-  if (!(await mutate(it, 'undo'))) return;
+  // Uit de twijfelronde: terug naar twijfel met de oude opmerking, niet naar onbeoordeeld.
+  const saved = u.back?.same ? it : await mutate(it, u.back ? 'later' : 'undo', u.back?.comment);
+  if (!saved) return;
   S.undo.pop();
   S.curId = null;
+  if (u.back) {
+    // Het voorwerp staat weer zoals vóór de ronde: een eerdere stap blijft terug te draaien.
+    for (const old of S.undo) if (old.id === u.id) old.revision = saved.revision;
+    u.back.round.ids.add(u.id);
+    view().retry = u.back.round;
+  }
   if (it.verdict !== 'later') {
     cancelVerdict();
     if (!S.demo) notify('changed', 1);
@@ -830,41 +881,58 @@ function ask(it) {
 
 /* ---------- Beoordelaar: overzicht ---------- */
 function renderGrid() {
-  const all = sorted().filter((i) => !i.gone);
-  const F = [
-    ['all', 'Alles', () => true],
-    ...Object.entries(labels).map(([v, l]) => [v, l, (i) => i.verdict === v]),
-    ['open', 'Nog open', (i) => !i.verdict],
-    ['comment', 'Met opmerking', (i) => !!i.comment],
-  ];
-  const f = F.find((x) => x[0] === S.filter) || F[0];
-  const list = all.filter(f[2]),
-    goneN = S.items.size - all.length;
-  main.innerHTML = `<h2 class="title">Overzicht</h2><div class="filters" role="group" aria-label="Filter">${F.map(([k, l, fn]) => `<button data-f="${k}" aria-pressed="${S.filter === k}">${l} ${all.filter(fn).length}</button>`).join('')}</div>
-  ${
-    list.length
-      ? `<div class="grid">${list
-          .map(
-            (
-              i
-            ) => `<button class="th" data-i="${esc(i.id)}" aria-label="${labels[i.verdict] || 'Nog open'} ${esc(i.place)}">
-    <img ${photoAttr(i.thumb)} alt="">
-    ${i.verdict ? `<span class="mk ${i.verdict === 'keep' ? 'k' : i.verdict === 'toss' ? 'd' : 'wait'}">${i.verdict === 'keep' ? I.check : i.verdict === 'toss' ? I.x : i.verdict === 'info' ? '!' : '…'}</span>` : ''}
-
-    ${i.comment ? `<span class="cm">${I.cloud}</span>` : ''}${i.question ? '<span class="qm">?</span>' : ''}</button>`
-          )
-          .join('')}</div>`
-      : `<p class="muted" style="text-align:center;padding:32px 0">Niks in deze lijst.</p>`
+  if (!S.itemsLoaded) {
+    main.innerHTML = '<div class="spin"></div>';
+    return;
   }
-  ${goneN ? `<p class="note">${plural(goneN, 'ding is', 'dingen zijn')} al opgeruimd en staan hier niet meer tussen.</p>` : ''}`;
-  main.querySelectorAll('[data-f]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        S.filter = b.dataset.f;
-        render();
-      })
-  );
-  main.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => openItemSheet(b.dataset.i)));
+  const all = sorted(),
+    refocus = keepSearchFocus();
+  // Wat al weg is staat achteraan: daar hoef je niets meer mee.
+  const ordered = [...all.filter((i) => !i.gone), ...all.filter((i) => i.gone)];
+  const thumb = (i) => {
+    const state = i.gone ? 'Opgeruimd' : labels[i.verdict] || 'Nog beoordelen';
+    const mark = i.gone
+      ? ['gone', I.bin]
+      : { keep: ['k', I.check], toss: ['d', I.x], info: ['wait', '!'], later: ['wait', '…'] }[i.verdict];
+    return `<button class="th${i.gone ? ' away' : ''}" data-i="${esc(i.id)}" aria-label="${state} ${esc(i.place)}">
+    <img ${photoAttr(i.thumb)} alt="">
+    ${mark ? `<span class="mk ${mark[0]}">${mark[1]}</span>` : ''}
+    ${i.comment ? `<span class="cm">${I.cloud}</span>` : ''}${i.question ? '<span class="qm">?</span>' : ''}</button>`;
+  };
+  const stand = () => statusPanel(search(all), S.filter);
+  const lijst = () => {
+    const list = byStatus(search(ordered), S.filter),
+      again =
+        S.filter === 'later' && myRole() === 'reviewer' && !S.group.archived && all.some((i) => i.verdict === 'later');
+    return (
+      (again ? '<button class="btn kraft wide" id="laterSwipe">Swipe twijfelgevallen opnieuw</button>' : '') +
+      (list.length ? `<div class="grid">${list.map(thumb).join('')}</div>` : nothingFound())
+    );
+  };
+  const bind = () => {
+    main.querySelectorAll('[data-f]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          S.filter = S.filter === b.dataset.f ? 'all' : b.dataset.f;
+          render();
+        })
+    );
+    main.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => openItemSheet(b.dataset.i)));
+    if ($('#laterSwipe')) $('#laterSwipe').onclick = swipeLater;
+  };
+  main.innerHTML = all.length
+    ? `<h2 class="title">Overzicht</h2><div id="stand">${stand()}</div>${tools(all)}<div id="lijst">${lijst()}</div>`
+    : `<div class="empty">${ART.empty}<h3>Nog geen spullen</h3><p class="muted">Zodra er foto’s zijn, zie je hier hoe ver jullie zijn.</p></div>`;
+  bind();
+  bindTools({
+    render,
+    update: () => {
+      $('#stand').innerHTML = stand();
+      $('#lijst').innerHTML = lijst();
+      bind();
+    },
+  });
+  refocus();
 }
 
 const { renderAdd, loadImg, drawScaled, toBlob, upload, uploads, queued, paintQueue } = uploading({
@@ -884,6 +952,7 @@ const { renderResults, renderDone } = results({
   mutate,
   openItemSheet,
   details,
+  reloadGroup,
 });
 
 /* ---------- Vellen ---------- */
