@@ -32,6 +32,7 @@ function ls(k, v) {
 }
 function failMsg(e) {
   const m = String((e && (e.message || e.error_description || e)) || '');
+  if (/aanvraag in behandeling/.test(m)) return 'Er ligt al een aanvraag. Die moet eerst worden bevestigd.';
   if (/verouderd|al opgeruimd/.test(m)) return 'Dit voorwerp is al gewijzigd. Controleer het nieuwe besluit.';
   if (/fetch|network|Failed/i.test(m))
     return 'Geen verbinding. Controleer je internet en probeer het opnieuw.';

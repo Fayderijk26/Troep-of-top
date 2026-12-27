@@ -1,6 +1,6 @@
-import { groups } from './groups.js?v=roze1';
+import { groups } from './groups.js?v=rol1';
 import { results } from './results.js?v=roze1';
-import { uploading } from './uploading.js?v=roze1';
+import { uploading } from './uploading.js?v=rol1';
 import { notifications } from './notifications.js?v=roze1';
 import { I, ART } from './art.js?v=roze1';
 import { S, resetGroup, rowToItem, updateItem, changeItem, swipeDirection, labels, queue } from './state.js';
@@ -224,7 +224,6 @@ function closeGroup() {
 async function openGroup(gid) {
   S.gid = gid;
   const epoch = S.epoch;
-  S.place = ls('place-' + gid) || '';
   render();
   S.chan = S.sb
     .channel('g-' + gid)

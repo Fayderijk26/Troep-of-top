@@ -35,12 +35,29 @@ export function groups({
     const msgR = `Wil jij beslissen wat er weg mag in "${S.group.name}"? Gewoon swipen in Troep of Top: ${rLink}`;
     const mem = [...S.members.values()].sort((a, b) => ms(a.joined_at) - ms(b.joined_at));
     const ps = pushState();
+    const pending = S.group.pending_reviewer,
+      current = S.group.reviewer_id ? nameOf(S.group.reviewer_id) : '',
+      owner = S.members.has(S.group.created_by) ? nameOf(S.group.created_by) : 'de beheerder';
+    const takesOver = (who) => (current ? `${who} neemt het beslissen over van ${current}.` : '');
+    let role = '';
+    if (S.group.archived) role = '';
+    else if (pending && isCreator)
+      role = `<div class="invite"><b>${esc(nameOf(pending))} wil beslissen</b><p>${esc(takesOver(nameOf(pending)) || 'Er beslist nu nog niemand.')}</p>
+    <div class="row"><button class="btn kraft" style="flex:1" data-rev="${esc(pending)}" data-ask="${esc(nameOf(pending))} laten beslissen?">Goedkeuren</button><button class="btn ghost" data-action="decline" data-ask="Aanvraag van ${esc(nameOf(pending))} afwijzen?">Afwijzen</button></div></div>`;
+    else if (pending === S.uid)
+      role = `<div class="invite"><b>Je wilt beslissen</b><p>${esc(owner)} moet dit nog goedkeuren.</p>
+    <button class="btn ghost" data-action="decline" data-ask="Je aanvraag intrekken?">Aanvraag intrekken</button></div>`;
+    else if (pending)
+      role = `<div class="invite"><b>${esc(nameOf(pending))} wil beslissen</b><p>${esc(owner)} moet dit nog goedkeuren.</p></div>`;
+    else if (S.group.reviewer_id !== S.uid)
+      role = `<button class="btn kraft wide" ${isCreator ? `data-rev="${esc(S.uid)}"` : 'data-action="request"'} data-ask="${esc(`Wil jij beslissen in deze groep? ${takesOver('Jij')}${isCreator ? '' : ` ${owner} moet dit eerst goedkeuren.`}`)}">Ik wil beslissen</button>`;
     box.innerHTML = `<h3>${esc(S.group.name)}</h3>
   <div class="members">${mem.map((m) => `<div><span>${esc(m.name)}${m.user_id === S.uid ? ' (jij)' : ''}</span><span class="pill ${S.group.reviewer_id === m.user_id ? 'ch' : 'o'}">${S.group.reviewer_id === m.user_id ? 'Beslist' : "Maakt foto's"}</span></div>`).join('')}</div>
+  ${role ? `<div style="margin-top:16px">${role}</div>` : ''}
   <div class="sect">Uitnodigen</div>
   ${
-    rLink && !S.group.archived && !S.group.pending_reviewer
-      ? `<div class="invite"><b>${S.group.reviewer_id ? 'Link voor wie beslist' : 'Wie beslist er?'}</b><p>Voor de persoon die swipet, bijvoorbeeld je vader of je baas.${S.group.reviewer_id ? ' Deze link is eenmalig. Je bevestigt de nieuwe beoordelaar zelf.' : ''}</p>
+    rLink && !S.group.archived && !pending
+      ? `<div class="invite"><b>${S.group.reviewer_id ? 'Link voor wie beslist' : 'Wie beslist er?'}</b><p>Voor de persoon die swipet, bijvoorbeeld je vader of je baas.${S.group.reviewer_id ? ' Diegene neemt het beslissen over.' : ''} De link werkt één keer. ${isCreator ? 'Jij keurt' : esc(owner) + ' keurt'} de aanvraag daarna goed.</p>
     <div class="row"><a class="btn wa" style="flex:1" href="${esc(waLink(msgR))}" target="_blank" rel="noopener">${I.chat} Via WhatsApp</a><button class="btn ghost" data-copy="r">Kopieer</button></div></div>`
       : ''
   }
@@ -59,7 +76,6 @@ export function groups({
   ${
     isCreator
       ? `
-    ${S.group.pending_reviewer ? `<p>${esc(nameOf(S.group.pending_reviewer))} wil beslissen. Bevestig hieronder of wijs af door de links te vernieuwen.</p>` : ''}
     ${mem
       .map(
         (
@@ -134,7 +150,7 @@ export function groups({
               'Alle spullen en de groep definitief verwijderen? Typ de groepsnaam: ' + S.group.name
             );
             if (name !== S.group.name) return;
-          } else if (!confirm(b.textContent.trim() + '?')) return;
+          } else if (!confirm(b.dataset.ask || b.textContent.trim() + '?')) return;
           const epoch = S.epoch;
           b.disabled = true;
           const { error } = await S.sb.rpc('group_action', {
@@ -149,6 +165,7 @@ export function groups({
           closeSheet();
           S.codes = null;
           if (['delete', 'leave'].includes(op)) return go('');
+          if (op === 'request') toast('Aanvraag verstuurd naar ' + owner + '.');
           await reloadGroup();
           if (epoch === S.epoch) openGroupSheet();
         })

@@ -1,9 +1,15 @@
 import { S, rowToItem, updateItem } from './state.js';
 import { I } from './art.js?v=roze1';
-import { waLink, $, main, esc, plural, appLink, toast, ls, failMsg, nameOf } from './ui.js';
+import { waLink, $, main, esc, plural, appLink, toast, failMsg, nameOf } from './ui.js';
 
 export function uploading({ render, pushBanner, bindBanner, pushState, notify }) {
   /* ---------- Uploader: toevoegen ---------- */
+  // Locatie en vraag horen bij deze foto's: een volgende foto begint leeg.
+  function clearDraft() {
+    S.place = '';
+    S.addQ = '';
+    S.addMode = 'one';
+  }
   function renderAdd() {
     const busy = S.busy,
       n = S.adding.length,
@@ -59,6 +65,7 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
       (b) =>
         (b.onclick = () => {
           S.adding.splice(+b.dataset.rm, 1);
+          if (!S.adding.length) clearDraft();
           render();
         })
     );
@@ -70,10 +77,7 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
         })
     );
     if ($('#place'))
-      $('#place').oninput = (e) => {
-        S.place = e.target.value;
-        ls('place-' + S.gid, S.place);
-      };
+      $('#place').oninput = (e) => (S.place = e.target.value);
     const q = $('#aQ');
     if (q) q.oninput = () => (S.addQ = q.value);
 
@@ -217,10 +221,7 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
       }
     }
     S.busy = false;
-    if (!S.adding.length) {
-      S.addQ = '';
-      S.addMode = 'one';
-    }
+    if (!S.adding.length) clearDraft();
     if (ok) {
       S.justAdded += ok;
       const rev = reviewer;
