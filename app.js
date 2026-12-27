@@ -5,8 +5,8 @@ import { notifications } from './notifications.js?v=roze1';
 import { I, ART } from './art.js?v=roze1';
 import { S, resetGroup, rowToItem, updateItem, changeItem, swipeDirection, labels, queue } from './state.js';
 import { clearPhotos, photoAttr, viewer, observePhotos, okPath } from './photos.js';
-import { account, disablePush } from './account.js';
-import { home, demo, loadCovers } from './home.js?v=roze1';
+import { account, disablePush } from './account.js?v=code1';
+import { home, demo, loadCovers } from './home.js?v=code1';
 
 import {
   waLink,

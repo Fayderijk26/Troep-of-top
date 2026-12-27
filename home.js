@@ -26,7 +26,7 @@ export function demo(render) {
 }
 
 export function home(esc) {
-  const account = `<button id="account" class="iconbtn" aria-label="${S.email ? 'Mijn toegang' : 'E-mailadres koppelen of inloggen'}" title="Mijn toegang">${I.user}</button>`;
+  const account = `<button id="account" class="iconbtn" aria-label="${S.email ? 'Mijn toegang' : 'Inloggen of groepen ophalen'}" title="Mijn toegang">${I.user}</button>`;
   const actions = `<div class="start-actions">
     <button class="btn kraft wide" id="newG">${I.plus} Nieuwe groep</button>
     <button id="demo" class="text-action">Probeer met 5 spullen ${I.arrow}</button>
@@ -43,7 +43,7 @@ export function home(esc) {
     </div>
     <div class="still">${ART.box}</div>
     ${actions}
-    <button id="account" class="access">${I.user} ${S.email ? 'Mijn toegang' : 'E-mailadres koppelen of inloggen'}</button>
+    <button id="account" class="access">${I.user} ${S.email ? 'Mijn toegang' : 'Inloggen of groepen ophalen'}</button>
   </section>`;
   function groupCard({ group_id: id, groups: g }) {
     const t = S.stats.get(id),
