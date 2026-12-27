@@ -1,7 +1,10 @@
+import { createQueue, idbStore } from './queue.js';
+import { isUnseen, watchSeen, unwatchSeen, correctFresh } from './seen.js';
+import { keepFieldsVisible } from './keyboard.js';
 import { groups } from './groups.js?v=rol1';
-import { results } from './results.js?v=roze1';
-import { uploading } from './uploading.js?v=rol1';
-import { notifications } from './notifications.js?v=roze1';
+import { results } from './results.js?v=wachtrij1';
+import { uploading } from './uploading.js?v=wachtrij1';
+import { notifications } from './notifications.js?v=wachtrij1';
 import { I, ART } from './art.js?v=roze1';
 import { S, resetGroup, rowToItem, updateItem, changeItem, swipeDirection, labels, queue } from './state.js';
 import { clearPhotos, photoAttr, viewer, observePhotos, okPath } from './photos.js';
@@ -16,7 +19,6 @@ import {
   esc,
   UUID,
   now,
-  ms,
   plural,
   appLink,
   toast,
@@ -29,6 +31,7 @@ import {
 } from './ui.js';
 S.name = ls('tot-name') || '';
 observePhotos();
+keepFieldsVisible(main);
 
 /* ---------- Opstarten ---------- */
 async function boot() {
@@ -65,11 +68,16 @@ async function boot() {
   });
   registerSW();
   addEventListener('hashchange', route);
+  addEventListener('online', () => uploads.wake());
+  uploads.run();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushVerdicts(true);
-    else if (S.demo) return;
-    else if (S.gid) reloadGroup();
-    else loadMine();
+    else {
+      uploads.wake();
+      if (S.demo) return;
+      if (S.gid) reloadGroup();
+      else loadMine();
+    }
   });
   route();
 }
@@ -79,7 +87,7 @@ async function loadMine() {
   const [mine, stats] = await Promise.all([
     S.sb
       .from('members')
-      .select('group_id,name,joined_at,groups(name,archived,reviewer_id,created_by,pending_reviewer)')
+      .select('group_id,name,joined_at,seen_v,groups(name,archived,reviewer_id,created_by,pending_reviewer)')
       .eq('user_id', S.uid)
       .order('joined_at', { ascending: false }),
     S.sb.rpc('group_progress'),
@@ -95,7 +103,10 @@ async function loadMine() {
     return;
   }
   cleanupPhotos().catch(() => toast('Foto’s opruimen wordt later opnieuw geprobeerd.'));
-  S.stats = new Map(stats.data.map((r) => [r.gid, r]));
+  const counts = new Map(stats.data.map((r) => [r.gid, r]));
+  await correctFresh(mine.data, counts).catch(() => {});
+  if (id !== mineId) return;
+  S.stats = counts;
   S.mine = mine.data.filter((r) => r.groups);
   S.mineLoaded = true;
   if (!S.name) S.name = S.mine[0]?.name || '';
@@ -214,7 +225,7 @@ function closeGroup() {
     S.chan = null;
   }
   flushVerdicts(true);
-  clearTimeout(seenTimer);
+  unwatchSeen();
   clearPhotos();
   document.querySelector('.viewer')?.close();
   resetGroup();
@@ -367,7 +378,18 @@ function removeNav() {
   const nav = document.querySelector('nav.tabs');
   if (nav) nav.remove();
 }
+// Nieuwe gegevens tekenen het scherm opnieuw. Wie zit te typen, houdt cursor en toetsenbord.
 function render(dataChanged) {
+  const field = document.activeElement,
+    typing = field?.id && field.matches('textarea, input.t') && main.contains(field);
+  draw(dataChanged);
+  if (!typing || field.isConnected) return;
+  const next = document.getElementById(field.id);
+  if (!next || !main.contains(next)) return;
+  next.focus({ preventScroll: true });
+  next.setSelectionRange(field.selectionStart, field.selectionEnd);
+}
+function draw(dataChanged) {
   if (S.invite) return;
   if (document.querySelector('.scrim')) {
     refreshSheet();
@@ -408,7 +430,8 @@ function render(dataChanged) {
   }
 
   renderTabs(tabs);
-  markSeen();
+  if (S.tab === 'results' && S.itemsLoaded) watchSeen(main, () => renderTabs(tabs));
+  else unwatchSeen();
 }
 function setHeader(title, sub, inGroup) {
   const h = $('header.top');
@@ -439,6 +462,8 @@ function renderHome() {
   if (!S.mineLoaded) return;
   main.innerHTML = home(esc);
   loadCovers(main);
+  $('.mygroups .title')?.insertAdjacentHTML('afterend', '<div id="upq"></div>');
+  paintQueue();
   $('#demo').onclick = () => go('demo');
   $('#account').onclick = () => account(openSheet, toast);
 
@@ -518,7 +543,7 @@ function renderTabs(tabs) {
   const meta = {
     swipe: [I.cards, 'Swipen', () => sorted().filter((i) => !i.verdict).length],
     grid: [I.grid, 'Overzicht', () => 0],
-    add: [I.camera, 'Foto', () => 0],
+    add: [I.camera, 'Foto', () => queued(S.gid)],
     results: [I.list, 'Uitslag', () => unseenVerdicts().length],
     done: [I.done, 'Opgeruimd', () => 0],
   };
@@ -556,30 +581,7 @@ function renderTabs(tabs) {
 
 /* Gezien-markeringen */
 function unseenVerdicts() {
-  const seen = ms((me() || {}).seen_v);
-  return sorted().filter((i) => i.verdict && !i.gone && i.verdictAt > seen && i.verdictBy !== S.uid);
-}
-let seenTimer = null;
-function markSeen() {
-  const col = S.tab === 'results' ? 'seen_v' : null;
-  if (!col || !S.itemsLoaded) return;
-  const latest = Math.max(0, ...sorted().map((i) => i.verdictAt));
-  if (latest <= ms(me()[col])) return;
-  clearTimeout(seenTimer);
-  const epoch = S.epoch;
-  seenTimer = setTimeout(async () => {
-    if (epoch !== S.epoch || S.tab !== 'results') return;
-    const iso = new Date(latest).toISOString();
-    const { error } = await S.sb
-      .from('members')
-      .update({ [col]: iso })
-      .eq('group_id', S.gid)
-      .eq('user_id', S.uid);
-    if (!error && epoch === S.epoch && me()) {
-      me()[col] = iso;
-      render();
-    }
-  }, 2500);
+  return sorted().filter(isUnseen);
 }
 
 /* ---------- Beoordelaar: swipen ---------- */
@@ -865,12 +867,14 @@ function renderGrid() {
   main.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => openItemSheet(b.dataset.i)));
 }
 
-const { renderAdd, loadImg, drawScaled, toBlob, upload } = uploading({
+const { renderAdd, loadImg, drawScaled, toBlob, upload, uploads, queued, paintQueue } = uploading({
   render,
   pushBanner,
   bindBanner,
   pushState,
   notify,
+  createQueue,
+  disk: globalThis.indexedDB ? idbStore(indexedDB) : null,
 });
 
 const { renderResults, renderDone } = results({

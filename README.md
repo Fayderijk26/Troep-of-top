@@ -24,8 +24,10 @@ Start een statische server vanuit de projectmap met `python3 -m http.server 8000
 - Draai `tests/v2.sql` en `tests/beslisrol.sql` uitsluitend in een geïsoleerd Supabase-testproject. De tests gebruiken fictieve accounts en eindigen met een rollback.
 - Controleer met twee apparaten het aanmelden, uitnodigen, expliciet overdragen van beslisrechten en intrekken van links. Test ook het herstellen via e-mail en meldingen aan- en uitzetten.
 - Voeg foto's toe, controleer de privérechten met een niet-lid en test zoomen, antwoorden met foto, twijfel, een gelijktijdige wijziging en afvinken. Controleer na het verwijderen van een testgroep of de foto's en de opruimtaak verdwenen zijn.
+- Zet tijdens het uploaden de verbinding uit, sluit de app en open hem weer met verbinding. De wachtrij gaat dan verder. Zolang de app dicht is, staat het uploaden stil. De foto's staan tot die tijd in IndexedDB op het apparaat.
+- Een uitslag telt als gezien nadat de rij een seconde in beeld was. Tot alle oudere uitslagen bekeken zijn, onthoudt alleen dit apparaat dat.
 - Op iPhone gebruik je voor push de geïnstalleerde webapp via 'Zet op beginscherm'.
 
 ## Indeling
 
-`app.js` verzorgt navigatie, interacties en het afhandelen van beslissingen. `state.js` beheert de groepssessie en versies van voorwerpen. `groups.js`, `account.js`, `notifications.js`, `photos.js`, `uploading.js`, `home.js` en `results.js` bevatten de afzonderlijke onderdelen. `ui.js` en `art.js` bevatten gedeelde weergavefuncties en illustraties.
+`app.js` verzorgt navigatie, interacties en het afhandelen van beslissingen. `state.js` beheert de groepssessie en versies van voorwerpen. `groups.js`, `account.js`, `notifications.js`, `photos.js`, `uploading.js`, `home.js` en `results.js` bevatten de afzonderlijke onderdelen. `ui.js` en `art.js` bevatten gedeelde weergavefuncties en illustraties. `queue.js` bewaart en verstuurt uploads, `seen.js` houdt bij welke uitslagen bekeken zijn en `keyboard.js` houdt tekstvelden boven de tabbalk en het toetsenbord.

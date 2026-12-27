@@ -129,7 +129,7 @@ header.top:has(#hBack) .headtitle {
 }
 main {
   flex: 1;
-  padding: 20px clamp(16px, 5vw, 26px) calc(96px + env(safe-area-inset-bottom));
+  padding: 20px clamp(16px, 5vw, 26px) calc(96px + env(safe-area-inset-bottom) + var(--keyboard, 0px));
 }
 .btn,
 .text-action,
@@ -1314,4 +1314,21 @@ nav.tabs .badge {
 .sheet h3.part {
   margin: 28px 0 8px;
   font-size: 22px;
+}
+/* uploadwachtrij */
+.upq {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--kraftL);
+}
+.upq p {
+  margin: 8px 0 0;
+}
+.upq .btn {
+  margin-top: 12px;
+}
+/* tekstvelden niet achter de tabbalk */
+html {
+  scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }

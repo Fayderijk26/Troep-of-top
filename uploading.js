@@ -2,7 +2,7 @@ import { S, rowToItem, updateItem } from './state.js';
 import { I } from './art.js?v=roze1';
 import { waLink, $, main, esc, plural, appLink, toast, failMsg, nameOf } from './ui.js';
 
-export function uploading({ render, pushBanner, bindBanner, pushState, notify }) {
+export function uploading({ render, pushBanner, bindBanner, pushState, notify, createQueue, disk }) {
   /* ---------- Uploader: toevoegen ---------- */
   // Locatie en vraag horen bij deze foto's: een volgende foto begint leeg.
   function clearDraft() {
@@ -35,10 +35,11 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
   <input class="t" id="place" maxlength="100" placeholder="Bijv. Stelling 3" value="${esc(S.place)}"></div>
   ${n === 1 || S.addMode === 'one' ? `<div class="field"><label class="f" for="aQ">Vraag</label><input class="t" id="aQ" maxlength="200" placeholder="Gebruiken we deze nog?" value="${esc(S.addQ)}"></div>` : ''}
 
-  <button class="btn top wide" style="margin-top:16px" id="aGo" ${busy ? 'disabled' : ''}>${busy ? 'Bezig met uploaden…' : S.addMode === 'each' && n > 1 ? n + ' dingen toevoegen' : 'Toevoegen'}</button>
-  ${busy ? `<div class="progress"><i id="prog"></i></div><p class="small muted" id="progT"></p>` : ''}`
+  <button class="btn top wide" style="margin-top:16px" id="aGo" ${busy ? 'disabled' : ''}>${busy ? 'Even bewaren…' : S.addMode === 'each' && n > 1 ? n + ' dingen toevoegen' : 'Toevoegen'}</button>
+  `
       : ''
   }
+  <div id="upq"></div>
   ${
     !n && S.justAdded && rev && rev !== S.uid && pushState() !== 'on'
       ? `<div class="nudge"><p><b>${plural(S.justAdded, 'ding', 'dingen')} toegevoegd.</b> Wil je ${esc(nameOf(rev))} ook een seintje sturen?</p>
@@ -47,6 +48,7 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
   }
   <p class="note">${n ? 'Locatie en vraag zijn optioneel.' : 'Je kunt meerdere foto’s van één voorwerp toevoegen.'}</p>${pushBanner()}`;
     bindBanner();
+    paintQueue();
     ['#fCam', '#fGal'].forEach(
       (s) =>
         ($(s).onchange = (e) => {
@@ -165,77 +167,110 @@ export function uploading({ render, pushBanner, bindBanner, pushState, notify })
     if (S.preparing) return toast("Wacht even tot alle foto's klaar zijn.");
     if (!S.adding.length || S.busy) return;
     const epoch = S.epoch,
+      gid = S.gid,
       place = S.place.trim(),
-      reviewer = S.group.reviewer_id;
+      batch = S.adding.slice(),
+      split = S.addMode === 'each' && batch.length > 1,
+      question = split ? '' : S.addQ.trim(),
+      at = Date.now();
     S.busy = true;
     render();
-    const gid = S.gid,
-      batch = S.adding.slice(),
-      q = S.addQ.trim();
-    const groups = S.addMode === 'each' && batch.length > 1 ? batch.map((p) => [p]) : [batch];
-    let done = 0,
-      ok = 0;
-    const prog = () => {
-      const p = $('#prog'),
-        t = $('#progT');
-      if (p) p.style.width = (done / batch.length) * 100 + '%';
-      if (t) t.textContent = done + ' van ' + batch.length + " foto's geüpload";
-    };
-    prog();
-    for (const g of groups) {
-      if (epoch !== S.epoch) return;
-      const id = crypto.randomUUID(),
-        paths = [],
-        files = [];
-      try {
-        const put = async (path, blob) => {
-          if (epoch !== S.epoch) throw Error('gewisseld');
-          files.push(path);
-          return upload(path, blob);
-        };
-
-        for (let k = 0; k < g.length; k++) {
-          paths.push(await put(`${gid}/${id}-${k}.jpg`, g[k].blob));
-          done++;
-          prog();
-        }
-        const thumb = await put(`${gid}/${id}-t.jpg`, g[0].thumb);
-        if (epoch !== S.epoch) throw Error('gewisseld');
-        const { data, error } = await S.sb
-          .from('items')
-          .insert({ id, group_id: gid, photos: paths, thumb, place, question: groups.length === 1 ? q : '' })
-          .select()
-          .single();
-        if (error) throw error;
-        if (epoch !== S.epoch) return;
-        updateItem(rowToItem(data));
-
-        ok++;
-        const i = S.adding.indexOf(g[0]);
-        if (i > -1) S.adding.splice(i, g.length);
-      } catch (e) {
-        if (files.length) await S.sb.storage.from('photos').remove(files);
-        if (epoch !== S.epoch) return;
-        toast(failMsg(e));
-        break;
-      }
-    }
-    S.busy = false;
-    if (!S.adding.length) clearDraft();
-    if (ok) {
-      S.justAdded += ok;
-      const rev = reviewer;
-      toast(
-        plural(ok, 'ding', 'dingen') +
-          ' toegevoegd. ' +
-          (rev
-            ? nameOf(rev) + ' kan ze nu swipen.'
-            : 'Er beslist nog niemand: nodig iemand uit via het poppetjes-icoon.'),
-        4500
+    try {
+      const list = await Promise.all(
+        (split ? batch.map((p) => [p]) : [batch]).map(async (photos, n) => ({
+          job: {
+            id: crypto.randomUUID(),
+            gid,
+            place,
+            question,
+            count: photos.length,
+            thumb: await photos[0].thumb.arrayBuffer(),
+            at: at + n,
+            failed: '',
+          },
+          buffers: await Promise.all(photos.map((p) => p.blob.arrayBuffer())),
+        }))
       );
-      if (rev && rev !== S.uid) notify('new_items', ok);
+      const kept = await uploads.add(list);
+      // Vraag de browser om de wachtrij niet weg te gooien als de telefoon vol raakt.
+      navigator.storage?.persist?.().catch(() => {});
+      if (!kept) toast('Bewaren op dit apparaat lukt niet. Houd de app open tot alles is geüpload.', 6000);
+      if (epoch !== S.epoch) return;
+      S.adding = S.adding.filter((p) => !batch.includes(p));
+      if (!S.adding.length) clearDraft();
+    } catch (e) {
+      toast(failMsg(e));
     }
+    if (epoch !== S.epoch) return;
+    S.busy = false;
     render();
   }
-  return { renderAdd, loadImg, drawScaled, toBlob, upload, submitAdd };
+
+  /* ---------- Wachtrij ---------- */
+  const uploads = createQueue({
+    client: () => S.sb,
+    explain: failMsg,
+    disk,
+    onChange: () => {
+      paintQueue();
+      paintBadge();
+    },
+    onItem: (row) => {
+      if (row.group_id === S.gid) updateItem(rowToItem(row));
+    },
+    onSent: (gid, count) => {
+      notify('new_items', count, false, gid);
+      const added = plural(count, 'ding', 'dingen') + ' toegevoegd';
+      if (gid !== S.gid || !S.group) return toast(added + '.');
+      const rev = S.group.reviewer_id;
+      S.justAdded += count;
+      toast(
+        added +
+          (rev
+            ? rev === S.uid
+              ? '. Je kunt ze nu swipen.'
+              : '. ' + nameOf(rev) + ' kan ze nu swipen.'
+            : '. Er beslist nog niemand: nodig iemand uit via het poppetjes-icoon.'),
+        4500
+      );
+      render();
+    },
+  });
+  const queued = (gid) => {
+    const { open, failed } = uploads.status(gid);
+    return open.length + failed.length;
+  };
+  function paintBadge() {
+    const tab = $('nav.tabs [data-tab="add"]');
+    if (!tab || !S.gid) return;
+    const n = queued(S.gid);
+    tab.querySelector('.badge')?.remove();
+    if (n) tab.insertAdjacentHTML('beforeend', `<span class="badge">${n > 99 ? '99+' : n}</span>`);
+  }
+  // Toont in de groep alleen de eigen wachtrij en op de startpagina alles.
+  function paintQueue() {
+    const box = $('#upq');
+    if (!box) return;
+    const gid = S.gid,
+      { open, failed, waiting, done } = uploads.status(gid);
+    box.innerHTML =
+      (open.length
+        ? `<div class="upq"><b>Nog ${plural(open.length, 'ding', 'dingen')} te uploaden</b>
+    <div class="progress"><i style="width:${Math.round(done * 100)}%"></i></div>
+    <p class="small muted">${waiting ? 'De verbinding hapert. We proberen het vanzelf opnieuw.' : 'Bezig met uploaden…'} Sluit je de app, dan gaat het verder zodra je hem weer opent.</p>
+    ${waiting ? '<button class="btn ghost" id="upNow">Nu proberen</button>' : ''}</div>`
+        : '') +
+      (failed.length
+        ? `<div class="upq"><b>${plural(failed.length, 'ding is', 'dingen zijn')} niet toegevoegd</b>
+    <p class="small muted">${esc(failed[0].failed)}</p>
+    <div class="row"><button class="btn ghost" id="upRetry">Opnieuw proberen</button><button class="btn ghost" id="upDrop">Weggooien</button></div></div>`
+        : '');
+    if ($('#upNow')) $('#upNow').onclick = () => uploads.wake();
+    if (!failed.length) return;
+    $('#upRetry').onclick = () => uploads.retry(gid);
+    $('#upDrop').onclick = () => {
+      if (confirm(`${plural(failed.length, 'ding', 'dingen')} met de foto's weggooien?`)) uploads.discard(gid);
+    };
+  }
+  return { renderAdd, loadImg, drawScaled, toBlob, upload, submitAdd, uploads, queued, paintQueue };
 }

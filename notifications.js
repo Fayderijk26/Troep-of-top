@@ -67,14 +67,14 @@ export function notifications({ render }) {
         render();
       };
   }
-  async function notify(kind, count, keepalive) {
-    if (!S.gid || S.demo) return;
+  async function notify(kind, count, keepalive, gid = S.gid) {
+    if (!gid || gid === 'demo') return;
     try {
       await fetch(CFG.url.replace(/\/$/, '') + '/functions/v1/notify', {
         method: 'POST',
         keepalive: !!keepalive,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.token, apikey: CFG.key },
-        body: JSON.stringify({ group_id: S.gid, kind, count }),
+        body: JSON.stringify({ group_id: gid, kind, count }),
       });
     } catch (e) {
       /* een melding die niet aankomt is geen ramp */

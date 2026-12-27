@@ -1,12 +1,13 @@
 import { S, labels } from './state.js';
 import { ART } from './art.js?v=roze1';
-import { $, main, esc, ms, plural, toast, me, nameOf, sorted } from './ui.js';
+import { main, esc, plural, toast, nameOf, sorted } from './ui.js';
+import { isUnseen } from './seen.js';
 import { photoAttr } from './photos.js';
 
 export function results({ render, pushBanner, bindBanner, mutate, openItemSheet, details }) {
   /* ---------- Uploader: uitslag en opgeruimd ---------- */
   function itemRow(i, withGone) {
-    const unseen = i.verdictAt > ms((me() || {}).seen_v) && i.verdictBy !== S.uid;
+    const unseen = isUnseen(i);
     const v =
       '<span class="pill ' +
       (i.verdict === 'keep' ? 'k' : i.verdict === 'toss' ? 'd' : 'o') +
@@ -15,7 +16,7 @@ export function results({ render, pushBanner, bindBanner, mutate, openItemSheet,
       '</span>';
     return `<div class="it"><button class="pic" data-i="${esc(i.id)}" aria-label="Bekijk foto's"><img ${photoAttr(i.thumb)} alt=""></button>
 
-  <div><div class="v">${v}${i.changedAt && unseen ? '<span class="pill ch">Gewijzigd</span>' : unseen && i.verdict ? '<span class="pill ch">Nieuw</span>' : ''}</div>
+  <div><div class="v">${v}${i.changedAt && unseen ? '<span class="pill ch">Gewijzigd</span>' : unseen ? '<span class="pill ch">Nieuw</span>' : ''}</div>
   <b>${esc(i.place)}</b>${details(i)}
   ${i.verdict === 'info' && !S.group.archived ? '<button class="btn kraft" data-i="' + esc(i.id) + '">Vraag bekijken</button>' : ''}
   ${i.comment ? `<div class="c"><b>${esc(nameOf(i.verdictBy))} ${i.question ? 'antwoordt' : 'zegt'}:</b>${esc(i.comment)}</div>` : ''}
