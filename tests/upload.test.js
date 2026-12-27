@@ -61,3 +61,26 @@ test('wisselen tijdens database-insert toont het resultaat niet bij B', async ()
   assert.equal(S.items.size, 0);
   assert.equal(S.addQ, 'B?');
 });
+test('na toevoegen begint de volgende foto met een lege locatie en vraag', async () => {
+  resetGroup();
+  S.gid = 'A';
+  S.group = {};
+  S.adding = [{}];
+  S.place = 'Stelling 3';
+  S.addQ = 'Nog nodig?';
+  let row;
+  S.sb = {
+    storage: { from: () => ({ upload: async () => ({}) }) },
+    from: () => ({
+      insert: (data) => ({ select: () => ({ single: async () => ((row = data), { data }) }) }),
+    }),
+  };
+  globalThis.document = {
+    querySelector: (q) => (q === '#toast' ? { append() {} } : null),
+    createElement: () => ({ remove() {} }),
+  };
+  await submitAdd();
+  assert.equal(row.place, 'Stelling 3');
+  assert.equal(S.place, '');
+  assert.equal(S.addQ, '');
+});
