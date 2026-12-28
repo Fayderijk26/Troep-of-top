@@ -10,7 +10,7 @@ import {
   nothingFound,
   clearOut,
   things,
-} from './overzicht.js?v=over1';
+} from './overzicht.js?v=houd1';
 import { $, main, esc, plural, toast, failMsg, nameOf, sorted } from './ui.js';
 import { isUnseen } from './seen.js';
 import { photoAttr } from './photos.js';
@@ -32,7 +32,7 @@ export function results({ render, pushBanner, bindBanner, mutate, openItemSheet,
   ${i.verdict === 'info' && !S.group.archived ? '<button class="btn kraft" data-i="' + esc(i.id) + '">Vraag bekijken</button>' : ''}
   ${i.comment ? `<div class="c"><b>${esc(nameOf(i.verdictBy))} ${i.question ? 'antwoordt' : 'zegt'}:</b>${esc(i.comment)}</div>` : ''}
   <div class="small muted" style="margin-top:4px">Van ${i.by === S.uid ? 'jou' : esc(nameOf(i.by))}</div>
-  ${view().picks && i.verdict === 'toss' && !i.gone ? `<label class="gone"><input type="checkbox" data-pick="${esc(i.id)}" ${view().picks.has(i.id) ? 'checked' : ''} ${view().working ? 'disabled' : ''}> Selecteren</label>` : withGone && !S.group.archived && (i.verdict === 'toss' || i.gone) ? `<label class="gone"><input type="checkbox" data-gone="${esc(i.id)}" ${i.gone ? 'checked' : ''}> ${i.gone ? 'Is weg' : 'Is weg, afvinken'}</label>` : ''}</div></div>`;
+  ${view().picks && i.verdict === 'toss' && !i.gone ? `<label class="gone"><input type="checkbox" data-pick="${esc(i.id)}" ${view().picks.has(i.id) ? 'checked' : ''} ${view().working ? 'disabled' : ''}> Selecteren</label>` : withGone && !S.group.archived && (i.verdict === 'toss' || i.verdict === 'keep' || i.gone) ? `<label class="gone"><input type="checkbox" data-gone="${esc(i.id)}" ${i.gone ? 'checked' : ''}> ${i.verdict === 'keep' ? 'Opgeruimd' : i.gone ? 'Is weg' : 'Is weg, afvinken'}</label>` : ''}</div></div>`;
   }
   function bindRows() {
     main.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => openItemSheet(b.dataset.i)));
@@ -201,7 +201,7 @@ export function results({ render, pushBanner, bindBanner, mutate, openItemSheet,
     };
     main.innerHTML = gone.length
       ? `<div class="sect">${plural(gone.length, 'ding', 'dingen')} opgeruimd</div>${tools(gone)}<div id="lijst">${lijst()}</div><p class="note">Per ongeluk afgevinkt? Haal het vinkje weg, dan staat het weer bij Uitslag.</p>`
-      : `<div class="empty">${ART.empty}<h3>Nog niks opgeruimd</h3><p class="muted">Vink bij Uitslag "is weg" aan zodra iets echt de deur uit is.</p></div>`;
+      : `<div class="empty">${ART.empty}<h3>Nog niks opgeruimd</h3><p class="muted">Vink bij Uitslag af wat de deur uit is of op zijn plek ligt.</p></div>`;
     bindRows();
     bindTools({
       render,

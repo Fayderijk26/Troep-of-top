@@ -48,6 +48,16 @@ test('aantallen tellen op tot het totaal en opgeruimd hoort bij mag weg', () => 
   assert.equal(ids(byStatus(items, 'gone')), 'd');
   assert.match(statusPanel(items, 'all'), /5 van 6 beoordeeld/);
 });
+test('opgeruimd bij houden telt apart en laat mag weg ongemoeid', () => {
+  const list = [...items, { id: 'g', by: 'fay', place: 'Kast 1', comment: 'Kast 1', verdict: 'keep', gone: true }];
+  const n = counts(list);
+  assert.deepEqual([n.keep, n.toss, n.gone, n.keepGone], [2, 2, 2, 1]);
+  assert.equal(ids(byStatus(list, 'keep')), 'bg');
+  const html = statusPanel(list, 'all');
+  assert.match(html, /nog 1 op te ruimen/);
+  assert.match(html, /1 weg, 1 houden/);
+  assert.match(html, /<small>1 opgeruimd/);
+});
 test('keuzelijst voegt gelijke locaties samen, sorteert op nummer en is veilig', () => {
   const html = tools(items);
   assert.equal(html.match(/Stelling 3/g).length, 1);
