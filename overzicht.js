@@ -44,15 +44,16 @@ export function search(items, v = view()) {
 
 /* ---------- Aantallen ---------- */
 export function counts(items) {
-  const n = { total: items.length, open: 0, keep: 0, toss: 0, later: 0, info: 0, gone: 0 };
+  const n = { total: items.length, open: 0, keep: 0, toss: 0, later: 0, info: 0, gone: 0, keepGone: 0 };
   for (const i of items) {
     n[i.verdict || 'open']++;
     if (i.gone) n.gone++;
+    if (i.gone && i.verdict === 'keep') n.keepGone++;
   }
   n.judged = n.total - n.open;
   return n;
 }
-// 'Mag weg' telt ook wat al is opgeruimd, zodat de aantallen optellen tot het totaal.
+// 'Mag weg' en 'Houden' tellen ook wat al is opgeruimd, zodat de aantallen optellen tot het totaal.
 export const byStatus = (items, status) =>
   status === 'all'
     ? items
@@ -62,14 +63,15 @@ export const bar = (value, total, text) =>
   `<div class="judged"><progress max="${total || 1}" value="${value}" aria-label="${esc(text)}"></progress><span>${esc(text)}</span></div>`;
 
 export function statusPanel(items, status) {
-  const n = counts(items);
+  const n = counts(items),
+    tossGone = n.gone - n.keepGone;
   const tiles = [
     ['open', 'Nog beoordelen', ''],
-    ['keep', 'Houden', ''],
-    ['toss', 'Mag weg', n.toss > n.gone ? 'nog ' + (n.toss - n.gone) + ' op te ruimen' : ''],
+    ['keep', 'Houden', n.keepGone ? n.keepGone + ' opgeruimd' : ''],
+    ['toss', 'Mag weg', n.toss > tossGone ? 'nog ' + (n.toss - tossGone) + ' op te ruimen' : ''],
     ['later', 'Twijfel', ''],
     ['info', 'Actie nodig', ''],
-    ['gone', 'Opgeruimd', n.toss ? 'van ' + n.toss : ''],
+    ['gone', 'Opgeruimd', n.keepGone ? tossGone + ' weg, ' + n.keepGone + ' houden' : n.toss ? 'van ' + n.toss : ''],
   ];
   return `${bar(n.judged, n.total, n.judged + ' van ' + n.total + ' beoordeeld')}
   <div class="tiles" role="group" aria-label="Filter op status">

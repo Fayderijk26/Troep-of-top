@@ -2,7 +2,7 @@ import { createQueue, idbStore } from './queue.js';
 import { isUnseen, watchSeen, unwatchSeen, correctFresh } from './seen.js';
 import { keepFieldsVisible } from './keyboard.js';
 import { groups } from './groups.js?v=rol1';
-import { results } from './results.js?v=live1';
+import { results } from './results.js?v=houd1';
 import { uploading } from './uploading.js?v=live1';
 import { notifications } from './notifications.js?v=live1';
 import { I, ART } from './art.js?v=roze1';
@@ -20,7 +20,7 @@ import {
   nothingFound,
   startRetry,
   retryQueue,
-} from './overzicht.js?v=over1';
+} from './overzicht.js?v=houd1';
 import { clearPhotos, photoAttr, viewer, observePhotos, okPath } from './photos.js';
 import { account, disablePush } from './account.js?v=code1';
 import { dragToClose } from './sheet.js?v=vel1';
@@ -891,9 +891,9 @@ function renderGrid() {
   // Wat al weg is staat achteraan: daar hoef je niets meer mee.
   const ordered = [...all.filter((i) => !i.gone), ...all.filter((i) => i.gone)];
   const thumb = (i) => {
-    const state = i.gone ? 'Opgeruimd' : labels[i.verdict] || 'Nog beoordelen';
+    const state = (labels[i.verdict] || 'Nog beoordelen') + (i.gone ? ', opgeruimd' : '');
     const mark = i.gone
-      ? ['gone', I.bin]
+      ? ['gone', i.verdict === 'keep' ? I.check : I.bin]
       : { keep: ['k', I.check], toss: ['d', I.x], info: ['wait', '!'], later: ['wait', '…'] }[i.verdict];
     return `<button class="th${i.gone ? ' away' : ''}" data-i="${esc(i.id)}" aria-label="${state} ${esc(i.place)}">
     <img ${photoAttr(i.thumb)} alt="">
@@ -993,7 +993,7 @@ function openItemSheet(id) {
     `<div class="gal">${paths.map((path, i) => `<button data-zoom="${i}"><img ${photoAttr(path)} alt="Vergroot foto ${i + 1}"></button>`).join('')}</div>
     <p class="small muted">Van ${esc(nameOf(it.by))} · ${paths.length} foto('s) · Tik om te vergroten</p>
     <b>${esc(it.place)}</b>${details(it)}
-    ${it.gone ? '<p>Al opgeruimd</p>' : ''}
+    ${it.gone ? `<p>${labels[it.verdict]} · Al opgeruimd</p>` : ''}
     ${
       review
         ? `<div class="seg">${['toss', 'keep', 'later'].map((v) => `<button data-v="${v}" aria-pressed="${v === it.verdict}">${labels[v]}</button>`).join('')}
