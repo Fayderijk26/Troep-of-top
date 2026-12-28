@@ -1027,16 +1027,36 @@ body:has(.pickbar) #toast {
   width: 100%;
   max-width: 560px;
   max-height: 92vh;
+  max-height: 92dvh;
   overflow: auto;
+  overscroll-behavior: contain;
   border-radius: 20px 20px 0 0;
-  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  padding: 0 16px calc(24px + env(safe-area-inset-bottom));
 }
+/* Ruim aanraakvlak dat ook bij scrollen bovenaan blijft staan. */
 .sheet .grab {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 21px;
+  margin: 0 -16px 16px;
+  background: var(--bg);
+  touch-action: none;
+}
+.sheet .grab::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 -16px;
+}
+.sheet .grab::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: calc(50% - 22px);
   width: 44px;
   height: 5px;
   border-radius: 3px;
   background: var(--line);
-  margin: 0 auto 16px;
 }
 .sheet h3 {
   font-family: var(--marker);

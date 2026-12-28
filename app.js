@@ -23,6 +23,7 @@ import {
 } from './overzicht.js?v=over1';
 import { clearPhotos, photoAttr, viewer, observePhotos, okPath } from './photos.js';
 import { account, disablePush } from './account.js?v=code1';
+import { dragToClose } from './sheet.js?v=vel1';
 import { home, demo, loadCovers } from './home.js?v=code1';
 
 import {
@@ -966,6 +967,7 @@ function openSheet(html, kind) {
   s.onclick = (e) => {
     if (e.target === s) closeSheet();
   };
+  dragToClose(s, closeSheet);
   document.body.append(s);
   return s;
 }
